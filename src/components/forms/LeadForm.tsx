@@ -117,7 +117,16 @@ export function LeadForm({
       };
 
       const suspicious = isPhoneSuspicious(phone);
-      await submitLead({ formName, action, fields, city: cityRu, iin, isSpam: suspicious, phone });
+      await submitLead({
+        formName,
+        action,
+        fields,
+        city: cityRu,
+        iin,
+        isSpam: suspicious,
+        phone,
+        cityKey: showAddress ? selectedCity : cityKey,
+      });
 
       // Сохраняем заявку для страницы thank-you
       const orderNumber = generateOrderNumber();

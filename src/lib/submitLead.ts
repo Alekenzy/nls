@@ -1,5 +1,7 @@
 import { executeRecaptcha } from "@/lib/recaptcha";
 import { BlacklistedPhoneError } from "@/lib/phone-blacklist";
+import { sendErpLeadDirect } from "@/lib/erp-lead";
+import type { CityKey } from "@/lib/city-context";
 
 export { BlacklistedPhoneError } from "@/lib/phone-blacklist";
 
@@ -24,6 +26,8 @@ export interface SubmitLeadOptions {
   phone?: string;
   /** ERP form_key (по умолчанию consultation) */
   formKey?: string;
+  /** Выбранный город (для прямой отправки в публичный ERP-эндпоинт, см. sendErpLeadDirect) */
+  cityKey?: CityKey;
 }
 
 const UTM_KEYS = [
@@ -51,6 +55,7 @@ export async function submitLead({
   isSpam = false,
   phone,
   formKey = "consultation",
+  cityKey,
 }: SubmitLeadOptions): Promise<void> {
   // reCAPTCHA v3 — токен валидируется на бэке
   let recaptchaToken = "";
@@ -135,5 +140,19 @@ export async function submitLead({
   // Возвращаем ту же ошибку, что и раньше — формы её ловят и редиректят на /spam.
   if (data.spam && !isSpam) {
     throw new BlacklistedPhoneError();
+  }
+
+  // Дублирующий прямой канал в публичный ERP-эндпоинт (target=sales, не спам).
+  // Fire-and-forget: не блокирует UX формы, ошибки только логируются.
+  if (target === "sales" && !isSpam && !data.spam) {
+    void sendErpLeadDirect({
+      fields: cleanFields,
+      phone: phone ?? "",
+      cityKey: cityKey ?? "Almaty",
+      pageTitle,
+      pageUrl,
+    }).catch((err) => {
+      console.error("[submitLead] direct ERP request failed:", err);
+    });
   }
 }
